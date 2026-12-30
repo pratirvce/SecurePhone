@@ -55,9 +55,7 @@ public class DialogActivity extends AppCompatActivity {
         String password = editTextPassword.getText().toString();
 
         if(!password.isEmpty() && isPasswordValid(password)){
-            String storedPassword = sharedPref.getString(getString(R.string.preferences_password), "null");
-
-            if( storedPassword.equals(password)){
+            if(isStoredPasswordMatch(password)){
                 Intent returnIntent = new Intent();
                 returnIntent.putExtra("result", true);
                 setResult(Activity.RESULT_OK,returnIntent);
@@ -115,6 +113,28 @@ public class DialogActivity extends AppCompatActivity {
 
     private boolean isPasswordValid(String password) {
         return password.length() > 4;
+    }
+
+    private boolean isStoredPasswordMatch(String password) {
+        String salt = sharedPref.getString(getString(R.string.preferences_password_salt), null);
+        String storedHash = sharedPref.getString(getString(R.string.preferences_password_hash), null);
+
+        if (salt != null && storedHash != null) {
+            return PasswordHasher.matches(password, salt, storedHash);
+        }
+
+        String legacyPassword = sharedPref.getString(getString(R.string.preferences_password), null);
+        if (legacyPassword != null && legacyPassword.equals(password)) {
+            String newSalt = PasswordHasher.newSalt();
+            SharedPreferences.Editor editor = sharedPref.edit();
+            editor.putString(getString(R.string.preferences_password_salt), newSalt);
+            editor.putString(getString(R.string.preferences_password_hash), PasswordHasher.hash(password, newSalt));
+            editor.remove(getString(R.string.preferences_password));
+            editor.commit();
+            return true;
+        }
+
+        return false;
     }
 
     @Override

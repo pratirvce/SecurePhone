@@ -20,6 +20,8 @@
     <string name="preference_logged_on_key">pref_loggedOn</string>
     <string name="preferences_email_key">pref_email</string>
     <string name="preferences_password">password</string>
+    <string name="preferences_password_hash">pref_password_hash</string>
+    <string name="preferences_password_salt">pref_password_salt</string>
     <string name="title_activity_login">Sign in</string>
     <string name="preferences_device_id">pref_deviceId</string>
 

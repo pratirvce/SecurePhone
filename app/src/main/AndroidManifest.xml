@@ -18,7 +18,7 @@
 
     <application
         android:name=".AnalyticsActivity"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@drawable/secured"
         android:label="@string/app_name"
         android:theme="@style/AppTheme1">
@@ -41,7 +41,7 @@
         <service
             android:name=".FlagCounterService"
             android:enabled="true"
-            android:exported="true" />
+            android:exported="false" />
 
         <activity
             android:name=".LoginActivity"

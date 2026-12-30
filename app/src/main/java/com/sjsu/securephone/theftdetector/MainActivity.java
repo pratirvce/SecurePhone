@@ -214,7 +214,7 @@ public class MainActivity extends AppCompatActivity implements
                     String deviceId = sharedPref.getString(getString(R.string.preferences_device_id), "null");
 
                     Firebase.setAndroidContext(this);
-                    Firebase ref = new Firebase(Config.FIREBASE_URL);
+                    Firebase ref = new Firebase(Config.firebaseUrl(this));
                     ref.child(deviceId).child("tracking_correct_pw").child(tsLong.toString()).setValue("location1");
 
                 }
@@ -225,7 +225,7 @@ public class MainActivity extends AppCompatActivity implements
                     String deviceId = sharedPref.getString(getString(R.string.preferences_device_id), "null");
 
                     Firebase.setAndroidContext(this);
-                    Firebase ref = new Firebase(Config.FIREBASE_URL);
+                    Firebase ref = new Firebase(Config.firebaseUrl(this));
                     ref.child(deviceId).child("tracking_cancelled").child(tsLong.toString()).setValue("locationx");
                 }
             }
@@ -234,7 +234,7 @@ public class MainActivity extends AppCompatActivity implements
                 String deviceId = sharedPref.getString(getString(R.string.preferences_device_id), "null");
 
                 Firebase.setAndroidContext(this);
-                Firebase ref = new Firebase(Config.FIREBASE_URL);
+                Firebase ref = new Firebase(Config.firebaseUrl(this));
                 ref.child(deviceId).child("tracking_incorrect_pw").child(tsLong.toString()).setValue("location1");
 
                 AlertDialog.Builder alertDialogBuilder = new AlertDialog.Builder(this);

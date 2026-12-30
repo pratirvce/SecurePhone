@@ -177,7 +177,7 @@ public class LocationUpdateService extends Service implements
 
 
         Firebase.setAndroidContext(this);
-        Firebase ref = new Firebase(Config.FIREBASE_URL);
+        Firebase ref = new Firebase(Config.firebaseUrl(this));
         //Storing values to firebase
         Long tsLong = System.currentTimeMillis()/1000;
         ref.child(deviceId).child("tracking").child(tsLong.toString()).child("Longitude").setValue(mCurrentLocation.getLongitude());

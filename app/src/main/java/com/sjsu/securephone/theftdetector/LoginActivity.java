@@ -81,20 +81,24 @@ public class LoginActivity extends Activity {
         String password = mPasswordView.getText().toString();
 
         if( ((!email.isEmpty()) && (!password.isEmpty())) && (isEmailValid(email) && isPasswordValid(password))){
+            String salt = PasswordHasher.newSalt();
+            String passwordHash = PasswordHasher.hash(password, salt);
+
             editor.putString(getString(R.string.preferences_email_key), email);
-            editor.putString(getString(R.string.preferences_password), password);
+            editor.putString(getString(R.string.preferences_password_salt), salt);
+            editor.putString(getString(R.string.preferences_password_hash), passwordHash);
+            editor.remove(getString(R.string.preferences_password));
             editor.putBoolean(getString(R.string.preference_logged_on_key), true);
             editor.commit();
 
+            mPasswordView.setText("");
+
             if( (deviceId != null) && (!deviceId.isEmpty()) ){
                 Firebase.setAndroidContext(this);
-                Firebase ref = new Firebase(Config.FIREBASE_URL);
+                Firebase ref = new Firebase(Config.firebaseUrl(this));
                 ref.child(deviceId).child("email").setValue(email);
-                ref.child(deviceId).child("password").setValue(password);
-
+                ref.child(deviceId).child("password").removeValue();
             }
-
-
 
             Log.d(TAG, "Sign in is complete");
             finish();
