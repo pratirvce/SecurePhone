@@ -1,117 +1,114 @@
 package com.sjsu.securephone.theftdetector;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
-import android.annotation.TargetApi;
-import android.content.Context;
-import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
-import android.support.annotation.NonNull;
-import android.support.design.widget.Snackbar;
-import android.app.Activity;
-import android.app.LoaderManager.LoaderCallbacks;
-
-import android.content.CursorLoader;
-import android.content.Loader;
-import android.database.Cursor;
-import android.net.Uri;
-import android.os.AsyncTask;
-
-import android.os.Build;
 import android.os.Bundle;
-import android.provider.ContactsContract;
-import android.telephony.TelephonyManager;
+import android.support.annotation.NonNull;
+import android.support.v7.app.AppCompatActivity;
 import android.text.TextUtils;
-import android.util.Log;
-import android.view.KeyEvent;
 import android.view.View;
-import android.view.View.OnClickListener;
-import android.view.inputmethod.EditorInfo;
-import android.widget.ArrayAdapter;
-import android.widget.AutoCompleteTextView;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 
-import com.firebase.client.Firebase;
+import com.google.android.gms.tasks.OnCompleteListener;
+import com.google.android.gms.tasks.Task;
+import com.google.firebase.auth.AuthResult;
+import com.google.firebase.auth.FirebaseAuth;
 
-import java.util.ArrayList;
-import java.util.List;
+public class LoginActivity extends AppCompatActivity {
 
-import static android.Manifest.permission.READ_CONTACTS;
-
-public class LoginActivity extends Activity {
-
-
-    private AutoCompleteTextView mEmailView;
+    private EditText mEmailView;
     private EditText mPasswordView;
-    private View mProgressView;
-    private View mLoginFormView;
-
-    private static final String TAG = "LoginActivity";
-    private Context context;
-    private SharedPreferences sharedPref;
-    private SharedPreferences.Editor editor;
-    private String deviceId;
+    private TextView mErrorView;
+    private Button mSignInButton;
+    private Button mRegisterButton;
+    private FirebaseAuth mAuth;
+    private boolean mInProgress;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         setContentView(R.layout.activity_login);
 
-        mEmailView = (AutoCompleteTextView) findViewById(R.id.email);
+        mEmailView = (EditText) findViewById(R.id.email);
         mPasswordView = (EditText) findViewById(R.id.password);
-
-        context = this;
-        sharedPref = context.getSharedPreferences(getString(R.string.preference_file_key), Context.MODE_PRIVATE);
-        editor = sharedPref.edit();
-
-        TelephonyManager telephonyManager = (TelephonyManager)getSystemService(Context.TELEPHONY_SERVICE);
-        deviceId = telephonyManager.getDeviceId();
-
-        editor.putString(getString(R.string.preferences_device_id), deviceId);
-        editor.commit();
-
-        Log.d(TAG, "onCreate()");
+        mErrorView = (TextView) findViewById(R.id.login_error);
+        mSignInButton = (Button) findViewById(R.id.email_sign_in_button);
+        mRegisterButton = (Button) findViewById(R.id.email_register_button);
+        mAuth = FirebaseAuth.getInstance();
+        SecurePrefs.wipeLegacyPlaintextPrefs(this);
     }
 
-    public void onSignIn(View view){
-        Log.d(TAG, "onSignIn");
-        String email = mEmailView.getText().toString();
-        String password = mPasswordView.getText().toString();
+    public void onSignIn(View view) {
+        authenticate(false);
+    }
 
-        if( ((!email.isEmpty()) && (!password.isEmpty())) && (isEmailValid(email) && isPasswordValid(password))){
-            String salt = PasswordHasher.newSalt();
-            String passwordHash = PasswordHasher.hash(password, salt);
+    public void onRegister(View view) {
+        authenticate(true);
+    }
 
-            editor.putString(getString(R.string.preferences_email_key), email);
-            editor.putString(getString(R.string.preferences_password_salt), salt);
-            editor.putString(getString(R.string.preferences_password_hash), passwordHash);
-            editor.remove(getString(R.string.preferences_password));
-            editor.putBoolean(getString(R.string.preference_logged_on_key), true);
-            editor.commit();
-
-            mPasswordView.setText("");
-
-            if( (deviceId != null) && (!deviceId.isEmpty()) ){
-                Firebase.setAndroidContext(this);
-                Firebase ref = new Firebase(Config.firebaseUrl(this));
-                ref.child(deviceId).child("email").setValue(email);
-                ref.child(deviceId).child("password").removeValue();
-            }
-
-            Log.d(TAG, "Sign in is complete");
-            finish();
+    private void authenticate(final boolean register) {
+        if (mInProgress) {
+            return;
         }
 
+        final String email = mEmailView.getText().toString().trim();
+        final String password = mPasswordView.getText().toString();
+
+        if (TextUtils.isEmpty(email) || !SessionManager.isEmailValid(email)) {
+            showError(getString(R.string.error_invalid_email));
+            return;
+        }
+        if (register && !SessionManager.isPasswordValid(password)) {
+            showError(getString(R.string.error_invalid_password));
+            return;
+        }
+        if (!register && (password == null || password.length() < 6)) {
+            showError(getString(R.string.error_sign_in_failed));
+            return;
+        }
+
+        setInProgress(true);
+        showError("");
+
+        Task<AuthResult> task = register
+                ? mAuth.createUserWithEmailAndPassword(email, password)
+                : mAuth.signInWithEmailAndPassword(email, password);
+
+        task.addOnCompleteListener(this, new OnCompleteListener<AuthResult>() {
+            @Override
+            public void onComplete(@NonNull Task<AuthResult> task) {
+                setInProgress(false);
+                mPasswordView.setText("");
+                if (!task.isSuccessful() || mAuth.getCurrentUser() == null) {
+                    showError(register
+                            ? getString(R.string.error_register_failed)
+                            : getString(R.string.error_sign_in_failed));
+                    return;
+                }
+
+                SessionManager.startSession(LoginActivity.this, email, password);
+                FirebaseStore.writeProfile(email);
+                FirebaseStore.wipeLegacyPasswordNode(LoginActivity.this);
+                finish();
+            }
+        });
     }
 
-    private boolean isEmailValid(String email) {
-        return email.contains("@");
+    private void setInProgress(boolean inProgress) {
+        mInProgress = inProgress;
+        mSignInButton.setEnabled(!inProgress);
+        mRegisterButton.setEnabled(!inProgress);
     }
 
-    private boolean isPasswordValid(String password) {
-        return password.length() > 4;
+    private void showError(String message) {
+        mErrorView.setText(message);
+        mErrorView.setVisibility(TextUtils.isEmpty(message) ? View.GONE : View.VISIBLE);
+    }
+
+    @Override
+    public void onBackPressed() {
+        moveTaskToBack(true);
     }
 }
-

@@ -6,4 +6,8 @@
     <color name = "dark_red">#C62828</color>
     <color name = "orange">#ff8000</color>
     <color name = "blue">#ff8c66</color>
+    <color name="carbon_background_light">#FFFFFF</color>
+    <color name="carbon_white">#FFFFFF</color>
+    <color name="material_grey_300">#E0E0E0</color>
+    <color name="material_blue_grey_800">#37474F</color>
 </resources>

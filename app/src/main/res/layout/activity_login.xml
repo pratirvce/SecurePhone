@@ -11,8 +11,6 @@
     android:background="@color/blue"
     tools:context="com.sjsu.securephone.theftdetector.LoginActivity">
 
-
-    <!-- Login progress -->
     <ScrollView
         android:id="@+id/login_form"
         android:layout_width="match_parent"
@@ -32,12 +30,11 @@
                 android:textAllCaps="false"
                 android:textAlignment="center"
                 android:layout_gravity="center"
-
                 android:layout_margin="50dp"
                 android:textSize="30dp"
                 android:textStyle="italic" />
 
-            <AutoCompleteTextView
+            <EditText
                 android:id="@+id/email"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -46,8 +43,7 @@
                 android:layout_margin="20dp"
                 android:padding="15dp"
                 android:background="@android:color/white"
-                android:maxLines="1"
-                />
+                android:maxLines="1" />
 
             <EditText
                 android:id="@+id/password"
@@ -63,12 +59,21 @@
                 android:padding="15dp"
                 android:maxLines="1"/>
 
+            <TextView
+                android:id="@+id/login_error"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="20dp"
+                android:layout_marginRight="20dp"
+                android:textColor="@color/dark_red"
+                android:visibility="gone" />
+
             <Button
                 android:id="@+id/email_sign_in_button"
                 style="?android:textAppearanceSmall"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="75dp"
+                android:layout_marginTop="40dp"
                 android:text="@string/action_sign_in"
                 android:textStyle="bold"
                 android:padding="20dp"
@@ -76,16 +81,20 @@
                 android:background="@drawable/grey_button"
                 android:onClick="onSignIn"/>
 
+            <Button
+                android:id="@+id/email_register_button"
+                style="?android:textAppearanceSmall"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/action_register"
+                android:textStyle="bold"
+                android:padding="20dp"
+                android:layout_gravity="center"
+                android:background="@drawable/grey_button"
+                android:onClick="onRegister"/>
+
         </LinearLayout>
     </ScrollView>
-
-    <ProgressBar
-        android:id="@+id/login_progress"
-        style="?android:attr/progressBarStyleLarge"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp"
-        android:visibility="gone" />
-
 
 </LinearLayout>

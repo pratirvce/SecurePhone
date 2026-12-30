@@ -8,10 +8,6 @@ import com.google.android.gms.analytics.Tracker;
 
 import java.util.HashMap;
 
-/**
- * Created by Group 7 on 10/11/2016.
- */
-
 public class AnalyticsActivity extends Application {
     private static final String PROPERTY_ID = "UA-71837612-6";
     public enum TrackerName {
@@ -24,16 +20,11 @@ public class AnalyticsActivity extends Application {
 
     public synchronized Tracker getTracker(TrackerName trackerId) {
         if (!mTrackers.containsKey(trackerId)) {
-
             GoogleAnalytics analytics = GoogleAnalytics.getInstance(this);
-            analytics.getLogger().setLogLevel(Logger.LogLevel.VERBOSE);
+            analytics.getLogger().setLogLevel(Logger.LogLevel.ERROR);
             Tracker t = analytics.newTracker(PROPERTY_ID);
             mTrackers.put(trackerId, t);
-
         }
         return mTrackers.get(trackerId);
     }
-
-
 }
-

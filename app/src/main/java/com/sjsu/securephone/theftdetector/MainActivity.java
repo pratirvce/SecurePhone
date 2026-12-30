@@ -2,10 +2,11 @@ package com.sjsu.securephone.theftdetector;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.content.SharedPreferences;
+import android.content.IntentFilter;
 import android.os.Bundle;
 import android.os.Handler;
 import android.support.annotation.NonNull;
@@ -14,61 +15,111 @@ import android.support.v4.view.ViewPager;
 import android.support.v7.app.AlertDialog;
 import android.support.v7.app.AppCompatActivity;
 import android.support.v7.widget.Toolbar;
-import android.util.Log;
+import android.support.v4.app.ActivityCompat;
+import android.support.v4.content.ContextCompat;
+import android.content.pm.PackageManager;
 import android.view.KeyEvent;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.WindowManager;
 import android.widget.Toast;
 
-import com.firebase.client.Firebase;
-
-import java.util.List;
-
 import butterknife.ButterKnife;
-import pub.devrel.easypermissions.EasyPermissions;
 
-/**
- * Created by Group 7 on 10/11/2016.
- */
+public class MainActivity extends AppCompatActivity {
 
-public class MainActivity extends AppCompatActivity implements
-        EasyPermissions.PermissionCallbacks{
+    private boolean doubleBackToExitPressedOnce = false;
+    private static final int RC_LOCATION = 101;
+    private static final int RC_UNLOCK = 1;
+    static final String EXTRA_UNLOCK_MODE = "unlock_mode";
+    static final String MODE_RESUME = "resume";
+    static final String MODE_POWER = "power";
+    private boolean unlockPromptVisible = false;
+    private boolean permissionRequestInFlight = false;
+    private boolean uiReady = false;
+    private String pendingUnlockMode = MODE_RESUME;
 
-    private boolean doubleBackToExitPressedOnce=false;
-
-    private static final int RC_READ_SMS = 101;
-
-    private static final String TAG = "MainActivity";
-    private Context context;
-    private SharedPreferences sharedPref;
-    private SharedPreferences.Editor editor;
+    private final BroadcastReceiver screenOffReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent != null && Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                requireUnlock();
+            }
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         setContentView(R.layout.main_activity);
         ButterKnife.bind(this);
 
         Toolbar toolbar = (Toolbar) findViewById(R.id.tabanim_toolbar);
         setSupportActionBar(toolbar);
-        readSMSPerm();
-
-        context = this;
-        sharedPref = context.getSharedPreferences(getString(R.string.preference_file_key), Context.MODE_PRIVATE);
-
-        editor = sharedPref.edit();
-        editor.putBoolean(getString(R.string.preference_allow_power_key), false);
-        editor.commit();
-
+        SecurePrefs.wipeLegacyPlaintextPrefs(this);
+        SecurePrefs.putBoolean(this, getString(R.string.preference_allow_power_key), false);
+        registerReceiver(screenOffReceiver, new IntentFilter(Intent.ACTION_SCREEN_OFF));
     }
 
     @Override
-    protected void onResume(){
+    protected void onResume() {
         super.onResume();
-        boolean loggedOn = sharedPref.getBoolean(getString(R.string.preference_logged_on_key), false);
-        if(!loggedOn){
-            Intent loginActivity = new Intent(this, LoginActivity.class);
-            startActivity(loginActivity);
+        if (!SessionManager.isAuthenticated(this)) {
+            openLogin();
+            return;
+        }
+        if (SecurePrefs.getBoolean(this, getString(R.string.preference_require_unlock_key), false)
+                && !unlockPromptVisible) {
+            promptUnlock(MODE_RESUME);
+            return;
+        }
+        requestNeededPermissions();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (SessionManager.isAuthenticated(this) && !unlockPromptVisible && !permissionRequestInFlight) {
+            requireUnlock();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        unregisterReceiver(screenOffReceiver);
+        super.onDestroy();
+    }
+
+    private void openLogin() {
+        Intent loginActivity = new Intent(this, LoginActivity.class);
+        loginActivity.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(loginActivity);
+    }
+
+    private void promptUnlock(String mode) {
+        unlockPromptVisible = true;
+        pendingUnlockMode = mode;
+        Intent dialogIntent = new Intent(this, DialogActivity.class);
+        dialogIntent.putExtra(EXTRA_UNLOCK_MODE, mode);
+        startActivityForResult(dialogIntent, RC_UNLOCK);
+    }
+
+    private void requireUnlock() {
+        SecurePrefs.putBoolean(this, getString(R.string.preference_require_unlock_key), true);
+        SecurePrefs.putBoolean(this, getString(R.string.preference_allow_power_key), false);
+    }
+
+    private void requestNeededPermissions() {
+        String[] perms = {
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+        };
+        if (hasPermissions(perms)) {
+            sendAndOpenIntent();
+        } else {
+            permissionRequestInFlight = true;
+            ActivityCompat.requestPermissions(this, perms, RC_LOCATION);
         }
     }
 
@@ -87,8 +138,6 @@ public class MainActivity extends AppCompatActivity implements
             intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
             startActivity(intent);
             finish();
-            System.exit(0);
-
             return;
         }
 
@@ -96,14 +145,12 @@ public class MainActivity extends AppCompatActivity implements
         Toast.makeText(this, "Please BACK again to exit", Toast.LENGTH_SHORT).show();
 
         new Handler().postDelayed(new Runnable() {
-
             @Override
             public void run() {
                 doubleBackToExitPressedOnce = false;
             }
         }, 2000);
     }
-
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
@@ -115,70 +162,68 @@ public class MainActivity extends AppCompatActivity implements
     public boolean onOptionsItemSelected(MenuItem item) {
         int id = item.getItemId();
 
+        if (id == R.id.action_logout) {
+            SessionManager.endSession(this);
+            openLogin();
+            finish();
+            return true;
+        }
+
         if (id == R.id.action_settings) {
             Intent intent = new Intent(Intent.ACTION_MAIN);
             intent.addCategory(Intent.CATEGORY_HOME);
-            intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);//***Change Here***
+            intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
             startActivity(intent);
             finish();
-            System.exit(0);
             return true;
         }
 
         return super.onOptionsItemSelected(item);
     }
-    public void readSMSPerm() {
-        String[] perms = {Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.INTERNET, Manifest.permission.READ_PHONE_STATE, Manifest.permission.ACCESS_NETWORK_STATE};
-        if (EasyPermissions.hasPermissions(this, perms)) {
-            sendAndOpenIntent();
-        } else {
-            Log.d("else", "part");
-            EasyPermissions.requestPermissions(this, "Allow Sim Info read?",
-                    RC_READ_SMS, perms);
-        }
-    }
 
     public void sendAndOpenIntent() {
+        if (uiReady) {
+            return;
+        }
         ViewPager viewPager = (ViewPager) findViewById(R.id.tabanim_viewpager);
         setupViewPager(viewPager);
         TabLayout tabLayout = (TabLayout) findViewById(R.id.tabanim_tabs);
         tabLayout.setupWithViewPager(viewPager);
+        uiReady = true;
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        EasyPermissions.onRequestPermissionsResult(requestCode, permissions, grantResults, this);
+        permissionRequestInFlight = false;
+        if (requestCode == RC_LOCATION && hasPermissions(new String[] {
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+        })) {
+            sendAndOpenIntent();
+        } else {
+            Toast.makeText(getApplicationContext(), "Location permission is required to track this device", Toast.LENGTH_SHORT).show();
+        }
     }
 
-    @Override
-    public void onPermissionsGranted(int requestCode, List<String> perms) {
-        Log.d("", "onPermissionsGranted:" + requestCode + ":" + perms.size());
-        sendAndOpenIntent();
+    private boolean hasPermissions(String[] permissions) {
+        for (String permission : permissions) {
+            if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
+                return false;
+            }
+        }
+        return true;
     }
-
-    @Override
-    public void onPermissionsDenied(int requestCode, List<String> perms) {
-        Log.d("", "onPermissionsDenied:" + requestCode + ":" + perms.size());
-        Toast.makeText(getApplicationContext(), "Permission is Compulsory to Proceed", Toast.LENGTH_SHORT).show();
-    }
-
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getKeyCode() == KeyEvent.KEYCODE_POWER) {
             if (event.getAction() == KeyEvent.ACTION_UP) {
-                boolean allowPower = sharedPref.getBoolean(getString(R.string.preference_allow_power_key), false);
-                Log.d(TAG, "dispatchKeyEvent, allowPower: " + Boolean.toString(allowPower));
-
-                if(!allowPower) {
-                    Log.d(TAG, "dispatchKeyEvent KeyEvent.KEYCODE_POWER");
-
+                boolean allowPower = SecurePrefs.getBoolean(this, getString(R.string.preference_allow_power_key), false);
+                if (!allowPower) {
                     Intent closeDialog = new Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS);
                     sendBroadcast(closeDialog);
-
-                    Intent dialogIntent = new Intent(this, DialogActivity.class);
-                    startActivityForResult(dialogIntent, 1);
+                    promptUnlock(MODE_POWER);
                 }
             }
         }
@@ -187,58 +232,20 @@ public class MainActivity extends AppCompatActivity implements
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode != RC_UNLOCK) {
+            return;
+        }
+        unlockPromptVisible = false;
 
-        if (requestCode == 1) {
-
-            if(resultCode == Activity.RESULT_OK){
-                boolean result = data.getBooleanExtra("result", false);
-
-                if(result) {
-
-                    editor.putBoolean(getString(R.string.preference_allow_power_key), true);
-                    editor.commit();
-
-                    startService(new Intent(this, FlagCounterService.class));
-
-                    AlertDialog.Builder alertDialogBuilder = new AlertDialog.Builder(this);
-                    alertDialogBuilder.setMessage("Password is correct. Please hold the power button again.");
-                    alertDialogBuilder.setPositiveButton("OKAY", new DialogInterface.OnClickListener() {
-                        public void onClick(DialogInterface dialog, int id) {
-                            Log.d(TAG, "User must try to power off again.");
-                        }
-                    });
-                    alertDialogBuilder.create();
-                    alertDialogBuilder.show();
-
-                    Long tsLong = System.currentTimeMillis()/1000;
-                    String deviceId = sharedPref.getString(getString(R.string.preferences_device_id), "null");
-
-                    Firebase.setAndroidContext(this);
-                    Firebase ref = new Firebase(Config.firebaseUrl(this));
-                    ref.child(deviceId).child("tracking_correct_pw").child(tsLong.toString()).setValue("location1");
-
-                }
-                else if(!result){
-                    Log.d(TAG, "User cannot power off.");
-
-                    Long tsLong = System.currentTimeMillis()/1000;
-                    String deviceId = sharedPref.getString(getString(R.string.preferences_device_id), "null");
-
-                    Firebase.setAndroidContext(this);
-                    Firebase ref = new Firebase(Config.firebaseUrl(this));
-                    ref.child(deviceId).child("tracking_cancelled").child(tsLong.toString()).setValue("locationx");
-                }
-            }
-            else if(resultCode == Activity.RESULT_CANCELED){
-                Long tsLong = System.currentTimeMillis()/1000;
-                String deviceId = sharedPref.getString(getString(R.string.preferences_device_id), "null");
-
-                Firebase.setAndroidContext(this);
-                Firebase ref = new Firebase(Config.firebaseUrl(this));
-                ref.child(deviceId).child("tracking_incorrect_pw").child(tsLong.toString()).setValue("location1");
+        if (resultCode == Activity.RESULT_OK && data != null && data.getBooleanExtra("result", false)) {
+            SecurePrefs.putBoolean(this, getString(R.string.preference_require_unlock_key), false);
+            FirebaseStore.writeEvent("tracking_correct_pw", "unlock_ok");
+            if (MODE_POWER.equals(pendingUnlockMode)) {
+                SecurePrefs.putBoolean(this, getString(R.string.preference_allow_power_key), true);
+                startService(new Intent(this, FlagCounterService.class));
 
                 AlertDialog.Builder alertDialogBuilder = new AlertDialog.Builder(this);
-                alertDialogBuilder.setMessage("Password is incorrect!");
+                alertDialogBuilder.setMessage("Password is correct. Please hold the power button again.");
                 alertDialogBuilder.setPositiveButton("OKAY", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface dialog, int id) {
                     }
@@ -246,7 +253,9 @@ public class MainActivity extends AppCompatActivity implements
                 alertDialogBuilder.create();
                 alertDialogBuilder.show();
             }
+        } else {
+            requireUnlock();
+            FirebaseStore.writeEvent("tracking_cancelled", "unlock_denied");
         }
     }
-
 }

@@ -1,16 +1,15 @@
 <resources>
     <string name="app_name">SecurePhone</string>
     <string name="action_settings">Exit</string>
+    <string name="action_logout">Log out</string>
     <string name="title_root_info">SIM</string>
     <string name="title_build_info">DEVICE</string>
     <string name="title_about_root">About Root</string>
     <string name="share">share</string>
     <string name="share_text">Share text</string>
     <string name="share_subject" />
-    <string name="banner_ad_unit_id">ca-app-pub-6553884734105254/8657166655</string>
 
-
-    <style name="AppTheme1" parent="@style/MaterialDesignLibraryTheme.Light">
+    <style name="AppTheme1" parent="@style/Theme.AppCompat.Light.NoActionBar">
         <item name="colorPrimary">@color/blue</item>
         <item name="colorPrimaryDark">@color/dark_blue_primary</item>
     </style>
@@ -18,28 +17,33 @@
     <string name="preference_file_key">com.sjsu.securephone.theftdector.PREFERENCE_FILE_KEY</string>
     <string name="preference_allow_power_key">pref_allowPower</string>
     <string name="preference_logged_on_key">pref_loggedOn</string>
+    <string name="preference_require_unlock_key">pref_requireUnlock</string>
     <string name="preferences_email_key">pref_email</string>
     <string name="preferences_password">password</string>
     <string name="preferences_password_hash">pref_password_hash</string>
     <string name="preferences_password_salt">pref_password_salt</string>
+    <string name="preferences_password_kdf">pref_password_kdf</string>
+    <string name="preferences_failed_attempts">pref_failed_attempts</string>
+    <string name="preferences_lockout_until">pref_lockout_until</string>
     <string name="title_activity_login">Sign in</string>
     <string name="preferences_device_id">pref_deviceId</string>
 
     <string name="prompt_email">Email</string>
     <string name="prompt_password">Password</string>
-    <string name="action_sign_in">Sign in or register</string>
+    <string name="action_sign_in">Sign in</string>
+    <string name="action_register">Register</string>
     <string name="action_sign_in_short">Sign in</string>
-    <string name="error_invalid_email">This email address is invalid</string>
-    <string name="error_invalid_password">This password is too short</string>
+    <string name="error_invalid_email">Enter a valid email address</string>
+    <string name="error_invalid_password">Use at least 8 characters with a letter and a number</string>
     <string name="error_incorrect_password">This password is incorrect</string>
+    <string name="error_sign_in_failed">Sign-in failed. Check the email and password.</string>
+    <string name="error_register_failed">Registration failed. The email may already be in use.</string>
+    <string name="error_locked_out">Too many attempts. Try again in %1$d seconds.</string>
     <string name="error_field_required">This field is required</string>
-    <string name="permission_rationale">"Contacts permissions are needed for providing email
-        completions."
-    </string>
+    <string name="permission_rationale">Location permission is needed to track this device if it is lost or stolen.</string>
 
     <string name="resume">Resume Location Updates</string>
     <string name="pause">Pause Location Updates</string>
-
 
     <string name="latitude_label">Latitude</string>
     <string name="longitude_label">Longitude</string>

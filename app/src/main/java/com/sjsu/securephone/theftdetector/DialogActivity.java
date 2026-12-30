@@ -1,140 +1,89 @@
 package com.sjsu.securephone.theftdetector;
 
 import android.app.Activity;
-import android.content.Context;
-import android.content.DialogInterface;
 import android.content.Intent;
-import android.content.SharedPreferences;
-import android.preference.PreferenceManager;
-import android.support.v7.app.AlertDialog;
-import android.support.v7.app.AppCompatActivity;
 import android.os.Bundle;
-import android.telephony.gsm.SmsManager;
-import android.util.Log;
+import android.support.v7.app.AppCompatActivity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.TextView;
-
-import org.w3c.dom.Text;
-
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.Map;
-import java.util.Set;
+import android.widget.Toast;
 
 public class DialogActivity extends AppCompatActivity {
 
-    private static final String TAG = "DialogActivity";
-    private Context context;
-    private SharedPreferences sharedPref;
-    EditText editTextPassword;
-
-    static HashMap<String, String> recorArray = null;
+    private EditText editTextPassword;
+    private TextView statusView;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         this.requestWindowFeature(Window.FEATURE_NO_TITLE);
         setContentView(R.layout.activity_dialog);
 
         editTextPassword = (EditText) findViewById(R.id.editTextPassword);
-
-        context = this;
-        sharedPref = context.getSharedPreferences(getString(R.string.preference_file_key), Context.MODE_PRIVATE);
-
-        recorArray = new HashMap<String, String>();
-
-        Log.d(TAG, "onCreate()");
+        statusView = (TextView) findViewById(R.id.dialog_status);
+        updateLockoutStatus();
     }
 
     public void onEnter(View view) {
-        Log.d(TAG, "onEnter()");
+        if (SessionManager.isLockedOut(this)) {
+            updateLockoutStatus();
+            return;
+        }
 
         String password = editTextPassword.getText().toString();
+        editTextPassword.setText("");
 
-        if(!password.isEmpty() && isPasswordValid(password)){
-            if(isStoredPasswordMatch(password)){
-                Intent returnIntent = new Intent();
-                returnIntent.putExtra("result", true);
-                setResult(Activity.RESULT_OK,returnIntent);
-                finish();
-            }
-            else{
-                Intent returnIntent = new Intent();
-                returnIntent.putExtra("result",false);
-                setResult(Activity.RESULT_CANCELED,returnIntent);
-                sendNotification();
-                finish();
-            }
+        if (password == null || password.length() == 0) {
+            statusView.setText(R.string.error_field_required);
+            return;
         }
-    }
 
-    public void sendNotification() {
-        String email = sharedPref.getString("pref_email", "");
-        String notification = "Unauthorized attempted at powering device off.";
-        recorArray.put(email, notification);
-
-        Set<?> set = recorArray.entrySet();
-        Iterator<?> i = set.iterator();
-
-        while (i.hasNext()) {
-            @SuppressWarnings("rawtypes")
-            Map.Entry me = (Map.Entry) i.next();
-            System.out.print(me.getKey() + ": ");
-            System.out.println(me.getValue());
-
-            try {
-                SmsManager smsManager = SmsManager.getDefault();
-                smsManager.sendTextMessage(email, null, notification, null, null);
-                System.out.println("message sent");
-            } catch (Exception e) {
-                System.out.println("sending failed!");
-                e.printStackTrace();
+        if (SessionManager.verifyLocalPassword(this, password)) {
+            SessionManager.recordSuccessfulUnlock(this);
+            Intent returnIntent = new Intent();
+            returnIntent.putExtra("result", true);
+            if (getIntent() != null) {
+                returnIntent.putExtra(MainActivity.EXTRA_UNLOCK_MODE,
+                        getIntent().getStringExtra(MainActivity.EXTRA_UNLOCK_MODE));
             }
+            setResult(Activity.RESULT_OK, returnIntent);
+            finish();
+            return;
         }
-    }
 
-    public void onCancel(View view) {
-        Log.d(TAG, "onCancel()");
+        SessionManager.recordFailedUnlock(this);
+        FirebaseStore.writeEvent("tracking_incorrect_pw", "failed_unlock");
         Intent returnIntent = new Intent();
-        returnIntent.putExtra("result",false);
-        setResult(Activity.RESULT_OK,returnIntent);
+        returnIntent.putExtra("result", false);
+        setResult(Activity.RESULT_CANCELED, returnIntent);
         finish();
     }
 
+    public void onCancel(View view) {
+        Intent returnIntent = new Intent();
+        returnIntent.putExtra("result", false);
+        setResult(Activity.RESULT_CANCELED, returnIntent);
+        finish();
+    }
 
     @Override
-    protected void onDestroy(){
-        super.onDestroy();
-        Log.d(TAG, "onDestroy()");
+    public void onBackPressed() {
+        onCancel(null);
     }
 
-    private boolean isPasswordValid(String password) {
-        return password.length() > 4;
-    }
-
-    private boolean isStoredPasswordMatch(String password) {
-        String salt = sharedPref.getString(getString(R.string.preferences_password_salt), null);
-        String storedHash = sharedPref.getString(getString(R.string.preferences_password_hash), null);
-
-        if (salt != null && storedHash != null) {
-            return PasswordHasher.matches(password, salt, storedHash);
+    private void updateLockoutStatus() {
+        if (SessionManager.isLockedOut(this)) {
+            long seconds = (SessionManager.lockoutRemainingMs(this) + 999) / 1000;
+            statusView.setText(getString(R.string.error_locked_out, seconds));
+            Toast.makeText(this, statusView.getText(), Toast.LENGTH_SHORT).show();
+        } else {
+            statusView.setText("");
         }
-
-        String legacyPassword = sharedPref.getString(getString(R.string.preferences_password), null);
-        if (legacyPassword != null && legacyPassword.equals(password)) {
-            String newSalt = PasswordHasher.newSalt();
-            SharedPreferences.Editor editor = sharedPref.edit();
-            editor.putString(getString(R.string.preferences_password_salt), newSalt);
-            editor.putString(getString(R.string.preferences_password_hash), PasswordHasher.hash(password, newSalt));
-            editor.remove(getString(R.string.preferences_password));
-            editor.commit();
-            return true;
-        }
-
-        return false;
     }
 
     @Override

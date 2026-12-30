@@ -2,10 +2,6 @@ package com.sjsu.securephone.theftdetector;
 
 import android.content.Context;
 
-/**
- * Created by Group 7 on 10/11/2016.
- */
-
 public class Config {
     public static String firebaseUrl(Context context) {
         String url = context.getString(R.string.firebase_database_url);
