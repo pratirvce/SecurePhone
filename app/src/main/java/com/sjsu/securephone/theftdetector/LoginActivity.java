@@ -64,8 +64,8 @@ public class LoginActivity extends AppCompatActivity {
             showError(getString(R.string.error_invalid_password));
             return;
         }
-        if (!register && (password == null || password.length() < 6)) {
-            showError(getString(R.string.error_sign_in_failed));
+        if (!register && !SessionManager.isPasswordValid(password)) {
+            showError(getString(R.string.error_invalid_password));
             return;
         }
 

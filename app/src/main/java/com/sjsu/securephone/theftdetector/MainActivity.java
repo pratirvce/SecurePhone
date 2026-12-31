@@ -221,8 +221,6 @@ public class MainActivity extends AppCompatActivity {
             if (event.getAction() == KeyEvent.ACTION_UP) {
                 boolean allowPower = SecurePrefs.getBoolean(this, getString(R.string.preference_allow_power_key), false);
                 if (!allowPower) {
-                    Intent closeDialog = new Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS);
-                    sendBroadcast(closeDialog);
                     promptUnlock(MODE_POWER);
                 }
             }

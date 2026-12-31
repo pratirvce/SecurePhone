@@ -22,6 +22,7 @@ public class AnalyticsActivity extends Application {
         if (!mTrackers.containsKey(trackerId)) {
             GoogleAnalytics analytics = GoogleAnalytics.getInstance(this);
             analytics.getLogger().setLogLevel(Logger.LogLevel.ERROR);
+            analytics.setAppOptOut(true);
             Tracker t = analytics.newTracker(PROPERTY_ID);
             mTrackers.put(trackerId, t);
         }

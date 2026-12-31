@@ -35,7 +35,7 @@ public class DialogActivity extends AppCompatActivity {
             return;
         }
 
-        String password = editTextPassword.getText().toString();
+        final String password = editTextPassword.getText().toString();
         editTextPassword.setText("");
 
         if (password == null || password.length() == 0) {
@@ -43,7 +43,28 @@ public class DialogActivity extends AppCompatActivity {
             return;
         }
 
-        if (SessionManager.verifyLocalPassword(this, password)) {
+        final String email = SessionManager.currentEmail(this);
+        if (email != null && email.length() > 0) {
+            com.google.firebase.auth.FirebaseAuth.getInstance()
+                    .signInWithEmailAndPassword(email, password)
+                    .addOnCompleteListener(this, new com.google.android.gms.tasks.OnCompleteListener<com.google.firebase.auth.AuthResult>() {
+                        @Override
+                        public void onComplete(@android.support.annotation.NonNull com.google.android.gms.tasks.Task<com.google.firebase.auth.AuthResult> task) {
+                            if (task.isSuccessful()) {
+                                finishUnlock(true);
+                                return;
+                            }
+                            finishUnlock(SessionManager.verifyLocalPassword(DialogActivity.this, password));
+                        }
+                    });
+            return;
+        }
+
+        finishUnlock(SessionManager.verifyLocalPassword(this, password));
+    }
+
+    private void finishUnlock(boolean success) {
+        if (success) {
             SessionManager.recordSuccessfulUnlock(this);
             Intent returnIntent = new Intent();
             returnIntent.putExtra("result", true);
@@ -90,8 +111,7 @@ public class DialogActivity extends AppCompatActivity {
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getKeyCode() == KeyEvent.KEYCODE_POWER) {
             if (event.getAction() == KeyEvent.ACTION_UP) {
-                Intent closeDialog = new Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS);
-                sendBroadcast(closeDialog);
+                onCancel(null);
             }
         }
         return super.dispatchKeyEvent(event);
